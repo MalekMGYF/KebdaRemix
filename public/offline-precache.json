@@ -1,0 +1,35 @@
+{
+  "version": "kebda-master-offline-v3",
+  "coreUrls": [
+    "./",
+    "./index.html",
+    "./manifest.webmanifest",
+    "./pwa-192x192.png",
+    "./pwa-512x512.png",
+    "./pwa-maskable-512x512.png",
+    "./apple-touch-icon.png",
+    "./app-icon.png",
+    "./app-icon.svg",
+    "./assets/models/fino.glb",
+    "./assets/models/tuktuk.glb",
+    "./assets/models/street.glb",
+    "./assets/audio/sfx/sfx_ambience.mp3",
+    "./assets/audio/sfx/sfx_sizzle_loop.mp3",
+    "./assets/audio/sfx/sfx_tuktuk_horn.mp3",
+    "./assets/audio/sfx/sfx_cha_ching.mp3",
+    "./assets/audio/sfx/sfx_raw_sizzle_burst.mp3",
+    "./assets/audio/sfx/sfx_knife_slice.mp3",
+    "./assets/audio/sfx/sfx_bag_rustle.mp3",
+    "./assets/audio/sfx/sfx_liquid_pour.mp3",
+    "./assets/audio/sfx/sfx_tahina_squish.mp3",
+    "./assets/audio/sfx/sfx_soda_pop_fizz.mp3",
+    "./assets/audio/blip1.mp3",
+    "./assets/audio/blip2.mp3"
+  ],
+  "musicUrls": [
+    "./assets/audio/music/afroto_kebda.mp3",
+    "./assets/audio/music/om_kolthom.mp3",
+    "./assets/audio/music/george_wasoof.mp3",
+    "./assets/audio/music/el_hob_mali_betna.mp3"
+  ]
+}

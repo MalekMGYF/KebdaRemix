@@ -1,0 +1,122 @@
+[
+  {
+    "id": "model_fino",
+    "kind": "model",
+    "local": "./assets/models/fino.glb",
+    "remote": "https://sqongwsfdsebqtxgoign.supabase.co/storage/v1/object/public/tuktuk/10a39c75-f148-4bef-b451-02914d541091.glb"
+  },
+  {
+    "id": "model_tuktuk",
+    "kind": "model",
+    "local": "./assets/models/tuktuk.glb",
+    "remote": "https://sqongwsfdsebqtxgoign.supabase.co/storage/v1/object/public/tuktuk/41c2dbc8-e153-40c7-bb95-f1f3b2b1d49b.glb"
+  },
+  {
+    "id": "model_street",
+    "kind": "model",
+    "local": "./assets/models/street.glb",
+    "remote": "https://sqongwsfdsebqtxgoign.supabase.co/storage/v1/object/public/tuktuk/30c44c70-ea42-4c82-a954-2c1bdc4253d0.glb"
+  },
+  {
+    "id": "sfx_ambience",
+    "kind": "sfx",
+    "local": "./assets/audio/sfx/ambience.mp3",
+    "remote": "https://sqongwsfdsebqtxgoign.supabase.co/storage/v1/object/public/tuktuk/busy%20street%20market%20ambience.mp3"
+  },
+  {
+    "id": "sfx_sizzle_loop",
+    "kind": "sfx",
+    "local": "./assets/audio/sfx/sizzle_loop.mp3",
+    "remote": "https://sqongwsfdsebqtxgoign.supabase.co/storage/v1/object/public/tuktuk/meat%20sizzling%20pan%20loop.mp3"
+  },
+  {
+    "id": "sfx_tuktuk_horn",
+    "kind": "sfx",
+    "local": "./assets/audio/sfx/tuktuk_horn.mp3",
+    "remote": "https://sqongwsfdsebqtxgoign.supabase.co/storage/v1/object/public/tuktuk/car%20horn%20short%20beep.mp3"
+  },
+  {
+    "id": "sfx_cha_ching",
+    "kind": "sfx",
+    "local": "./assets/audio/sfx/cha_ching.mp3",
+    "remote": "https://sqongwsfdsebqtxgoign.supabase.co/storage/v1/object/public/tuktuk/cash%20register%20cha%20ching.mp3"
+  },
+  {
+    "id": "sfx_raw_sizzle_burst",
+    "kind": "sfx",
+    "local": "./assets/audio/sfx/raw_sizzle_burst.mp3",
+    "remote": "https://sqongwsfdsebqtxgoign.supabase.co/storage/v1/object/public/tuktuk/hot%20pan%20sizzle%20burst.mp3"
+  },
+  {
+    "id": "sfx_knife_slice",
+    "kind": "sfx",
+    "local": "./assets/audio/sfx/knife_slice.mp3",
+    "remote": "https://sqongwsfdsebqtxgoign.supabase.co/storage/v1/object/public/tuktuk/knife%20chopping%20crispy%20bread.mp3"
+  },
+  {
+    "id": "sfx_bag_rustle",
+    "kind": "sfx",
+    "local": "./assets/audio/sfx/bag_rustle.mp3",
+    "remote": "https://sqongwsfdsebqtxgoign.supabase.co/storage/v1/object/public/tuktuk/plastic%20bag%20rustle.mp3"
+  },
+  {
+    "id": "sfx_liquid_pour",
+    "kind": "sfx",
+    "local": "./assets/audio/sfx/liquid_pour.mp3",
+    "remote": "https://sqongwsfdsebqtxgoign.supabase.co/storage/v1/object/public/tuktuk/pouring%20water%20glass.mp3"
+  },
+  {
+    "id": "sfx_tahina_squish",
+    "kind": "sfx",
+    "local": "./assets/audio/sfx/tahina_squish.mp3",
+    "remote": "https://sqongwsfdsebqtxgoign.supabase.co/storage/v1/object/public/tuktuk/Sauce%20Packet%20Sound%20Effect.mp3"
+  },
+  {
+    "id": "sfx_soda_pop_fizz",
+    "kind": "sfx",
+    "local": "./assets/audio/sfx/soda_pop_fizz.mp3",
+    "remote": "https://sqongwsfdsebqtxgoign.supabase.co/storage/v1/object/public/tuktuk/soda%20bottle%20open%20fizz.mp3"
+  },
+  {
+    "id": "blip_1",
+    "kind": "blip",
+    "local": "./assets/audio/Flowery-Deltarune-Voice-Blip.mp3",
+    "remote": "https://sqongwsfdsebqtxgoign.supabase.co/storage/v1/object/public/tuktuk/Flowery%20Deltarune%20Voice%20Blip.mp3"
+  },
+  {
+    "id": "blip_2",
+    "kind": "blip",
+    "local": "./assets/audio/DELTARUNE-Chapter-5-Flowery-Dialogue-Blips.mp3",
+    "remote": "https://sqongwsfdsebqtxgoign.supabase.co/storage/v1/object/public/tuktuk/DELTARUNE%20Chapter%205%20-%20Flowery%20Dialogue%20Blips.mp3"
+  },
+  {
+    "id": "music_afroto_kebda",
+    "kind": "music",
+    "local": "./assets/audio/music/afroto_kebda.mp3",
+    "remote": "https://sqongwsfdsebqtxgoign.supabase.co/storage/v1/object/public/tuktuk/AFROTO%20-%20KEBDA%20FT%20ONUY.mp3"
+  },
+  {
+    "id": "music_om_kolthom",
+    "kind": "music",
+    "local": "./assets/audio/music/om_kolthom.mp3",
+    "remote": "https://sqongwsfdsebqtxgoign.supabase.co/storage/v1/object/public/tuktuk/om%20kolthom.mp3"
+  },
+  {
+    "id": "music_george_wasoof",
+    "kind": "music",
+    "local": "./assets/audio/music/george_wasoof.mp3",
+    "remote": "https://sqongwsfdsebqtxgoign.supabase.co/storage/v1/object/public/tuktuk/geoarge%20wasoof.mp3"
+  },
+  {
+    "id": "music_el_hob",
+    "kind": "music",
+    "local": "./assets/audio/music/el_hob_mali_betna.mp3",
+    "remote": "https://sqongwsfdsebqtxgoign.supabase.co/storage/v1/object/public/tuktuk/el%20hob%20mali%20betna.mp3"
+  },
+  {
+    "id": "menu_groove",
+    "kind": "music",
+    "local": "./assets/audio/Market-Menu-Groove.mp3",
+    "remote": "https://sqongwsfdsebqtxgoign.supabase.co/storage/v1/object/public/tuktuk/Market%20Menu%20Groove.mp3"
+  }
+]

@@ -1,0 +1,200 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private player identity and cloud save summary document owned by an authenticated Google user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Player display name from Google profile."
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 512,
+          "description": "Optional Google profile avatar URL."
+        },
+        "lastUpdatedAtMs": {
+          "type": "number",
+          "description": "Client timestamp in milliseconds of the latest cloud save."
+        },
+        "classicMoney": {
+          "type": "number",
+          "description": "Summary of Classic Mode total money for login conflict comparison."
+        },
+        "classicDay": {
+          "type": "number",
+          "description": "Summary of Classic Mode highest unlocked day (1..100)."
+        },
+        "storyChapter": {
+          "type": "number",
+          "description": "Summary of Story Mode chapter (0 if not started, 1..7)."
+        },
+        "storyCash": {
+          "type": "number",
+          "description": "Summary of Story Mode cash balance."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "photoURL",
+        "lastUpdatedAtMs",
+        "classicMoney",
+        "classicDay",
+        "storyChapter",
+        "storyCash",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudGameSave": {
+      "title": "CloudGameSave",
+      "description": "Full cloud-synced Classic progress, Story Mode progress, and community preferences under users/{userId}/gameData/save.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching the parent userId."
+        },
+        "version": {
+          "type": "number",
+          "description": "Schema version (1)."
+        },
+        "clientUpdatedAt": {
+          "type": "number",
+          "description": "Client timestamp in milliseconds."
+        },
+        "classic": {
+          "type": "object",
+          "description": "Native map storing Classic Mode PlayerProgress fields."
+        },
+        "story": {
+          "type": "object",
+          "description": "Native map storing StorySaveData fields (or null when Story Mode has not been started)."
+        },
+        "communityToggles": {
+          "type": "object",
+          "description": "Native map storing CommunityFeatureToggles booleans."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "version",
+        "clientUpdatedAt",
+        "classic",
+        "story",
+        "communityToggles",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Public developer announcement or patch note merged into the Updates Notification Bell feed.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Announcement headline."
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "Announcement body or bulleted patch notes."
+        },
+        "version": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "Optional version tag such as v2.4.0."
+        },
+        "url": {
+          "type": "string",
+          "maxLength": 512,
+          "description": "Optional HTTPS release or download URL."
+        },
+        "publishedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Publication timestamp for sorting."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether the announcement is published and visible to players."
+        }
+      },
+      "required": [
+        "title",
+        "body",
+        "version",
+        "url",
+        "publishedAt",
+        "active"
+      ]
+    },
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Trusted server-managed admin allowlist document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        }
+      },
+      "required": ["uid"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private player profile and save summary owned strictly by userId."
+    },
+    "/users/{userId}/gameData/{saveId}": {
+      "schema": { "$ref": "#/entities/CloudGameSave" },
+      "description": "Player cloud save document ('save') gated by parent UserProfile ownership."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Active developer announcements and patch notes readable by players and writable only by admins."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRole" },
+      "description": "Read-only admin membership documents."
+    }
+  }
+}

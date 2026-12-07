@@ -1,0 +1,8 @@
+{
+  "name": "Remix Remix Kebda Master",
+  "description": "Serve authentic Egyptian street food in this fast-paced, low-poly 3D simulator designed for mobile.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

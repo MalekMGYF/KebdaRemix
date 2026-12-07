@@ -1,0 +1,450 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1 / Phase 4: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Global Hardened Primitives (Phase 3)
+    // ---------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'opmalek145@gmail.com'
+      );
+    }
+
+    // ---------------------------------------------------------
+    // Entity Validation Blueprints (Pillar 2 + Pillar 5)
+    // ---------------------------------------------------------
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'photoURL',
+          'lastUpdatedAtMs',
+          'classicMoney',
+          'classicDay',
+          'storyChapter',
+          'storyCash',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'photoURL',
+          'lastUpdatedAtMs',
+          'classicMoney',
+          'classicDay',
+          'storyChapter',
+          'storyCash',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.uid is string &&
+        isValidId(data.uid) &&
+        data.uid == userId &&
+        data.uid == request.auth.uid &&
+        data.displayName is string &&
+        data.displayName.size() >= 1 &&
+        data.displayName.size() <= 80 &&
+        data.photoURL is string &&
+        data.photoURL.size() <= 512 &&
+        (data.photoURL.size() == 0 || data.photoURL.matches('^https://.*')) &&
+        data.lastUpdatedAtMs is number &&
+        data.lastUpdatedAtMs >= 0 &&
+        data.classicMoney is number &&
+        data.classicMoney >= 0 &&
+        data.classicDay is number &&
+        data.classicDay >= 1 &&
+        data.classicDay <= 100 &&
+        data.storyChapter is number &&
+        data.storyChapter >= 0 &&
+        data.storyChapter <= 7 &&
+        data.storyCash is number &&
+        data.storyCash >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidClassicMap(c) {
+      return c is map &&
+        c.keys().hasAll([
+          'totalMoney',
+          'currentDay',
+          'highestUnlockedDay',
+          'dayStars',
+          'venueTier',
+          'unlockedItems',
+          'tutorialCompleted',
+          'refillHintCompleted',
+          'cartName',
+          'drinksCoolerUnlocked',
+          'hawawshiUnlocked',
+          'mintTeaUnlocked',
+          'coffeeUnlocked',
+          'assistantHired',
+          'silentHustlerUnlocked',
+          'cartRating',
+          'recentReviews',
+          'unlockedThemes',
+          'equippedTheme',
+          'endlessHighScore',
+          'endlessBestEarnings',
+          'stats',
+          'claimedAchievements'
+        ]) &&
+        c.keys().hasOnly([
+          'totalMoney',
+          'currentDay',
+          'highestUnlockedDay',
+          'dayStars',
+          'venueTier',
+          'unlockedItems',
+          'tutorialCompleted',
+          'refillHintCompleted',
+          'cartName',
+          'drinksCoolerUnlocked',
+          'hawawshiUnlocked',
+          'mintTeaUnlocked',
+          'coffeeUnlocked',
+          'assistantHired',
+          'silentHustlerUnlocked',
+          'cartRating',
+          'recentReviews',
+          'unlockedThemes',
+          'equippedTheme',
+          'endlessHighScore',
+          'endlessBestEarnings',
+          'stats',
+          'claimedAchievements'
+        ]) &&
+        c.totalMoney is number && c.totalMoney >= 0 &&
+        c.currentDay is number && c.currentDay >= 1 && c.currentDay <= 100 &&
+        c.highestUnlockedDay is number && c.highestUnlockedDay >= 1 && c.highestUnlockedDay <= 100 &&
+        c.dayStars is map && c.dayStars.size() <= 100 &&
+        c.venueTier is number && c.venueTier >= 0 && c.venueTier <= 3 &&
+        c.unlockedItems is list && c.unlockedItems.size() >= 1 && c.unlockedItems.size() <= 16 && c.unlockedItems[0] is string &&
+        c.tutorialCompleted is bool &&
+        c.refillHintCompleted is bool &&
+        c.cartName is string && c.cartName.size() >= 1 && c.cartName.size() <= 32 &&
+        c.drinksCoolerUnlocked is bool &&
+        c.hawawshiUnlocked is bool &&
+        c.mintTeaUnlocked is bool &&
+        c.coffeeUnlocked is bool &&
+        c.assistantHired is bool &&
+        c.silentHustlerUnlocked is bool &&
+        c.cartRating is number && c.cartRating >= 1 && c.cartRating <= 5 &&
+        c.recentReviews is list && c.recentReviews.size() <= 12 &&
+        (c.recentReviews.size() == 0 || c.recentReviews[0] is map) &&
+        c.unlockedThemes is list && c.unlockedThemes.size() >= 1 && c.unlockedThemes.size() <= 6 && c.unlockedThemes[0] is string &&
+        c.equippedTheme is string && c.equippedTheme.size() >= 1 && c.equippedTheme.size() <= 24 &&
+        c.endlessHighScore is number && c.endlessHighScore >= 0 &&
+        c.endlessBestEarnings is number && c.endlessBestEarnings >= 0 &&
+        c.stats is map && c.stats.size() <= 16 &&
+        c.claimedAchievements is list && c.claimedAchievements.size() <= 40 &&
+        (c.claimedAchievements.size() == 0 || c.claimedAchievements[0] is string);
+    }
+
+    function isValidStoryMap(s) {
+      return s == null || (
+        s is map &&
+        s.keys().hasAll([
+          'version',
+          'playerName',
+          'chapter',
+          'day',
+          'cash',
+          'totalCashEarned',
+          'totalSandwichesServed',
+          'housingTier',
+          'businessTier',
+          'scene',
+          'timeOfDayHours',
+          'chapter1',
+          'unlockedIngredients',
+          'equipment',
+          'updatedAt'
+        ]) &&
+        s.keys().hasOnly([
+          'version',
+          'playerName',
+          'chapter',
+          'day',
+          'cash',
+          'totalCashEarned',
+          'totalSandwichesServed',
+          'housingTier',
+          'businessTier',
+          'scene',
+          'timeOfDayHours',
+          'chapter1',
+          'chapter2Slept',
+          'chapter3MetUncleAhmed',
+          'chapter4CutsceneDone',
+          'chapter4ChallengeActive',
+          'chapter4ChallengeServed',
+          'chapter4ChallengeFailed',
+          'chapter4ChallengeDone',
+          'chapter5CutsceneDone',
+          'chapter5CompletedDay',
+          'chapter6OutageDone',
+          'chapter6OutageNightActive',
+          'chapter7FinaleDone',
+          'sandboxUnlocked',
+          'unlockedIngredients',
+          'equipment',
+          'todayEarnings',
+          'todayOrders',
+          'meatStock',
+          'breadStock',
+          'extrasStock',
+          'energy',
+          'hunger',
+          'morningBuffActive',
+          'starRating',
+          'ordersSinceClean',
+          'phoneMessages',
+          'phoneChats',
+          'walletTransactions',
+          'phoneWallpaper',
+          'phoneSilentMode',
+          'butcherChatDiscountDay',
+          'milestoneCallsDone',
+          'activeGpsTarget',
+          'dailyContracts',
+          'reviews',
+          'butcherFlashSaleDay',
+          'dailyEventDoneDay',
+          'spiceBonusPct',
+          'spiceBonusDay',
+          'coldDrinksStock',
+          'morningHoseCleanedDay',
+          'morningHoseBuffDay',
+          'morningHoseCompletedAtHour',
+          'updatedAt'
+        ]) &&
+        s.version == 1 &&
+        s.playerName is string && s.playerName.size() >= 1 && s.playerName.size() <= 24 &&
+        s.chapter is number && s.chapter >= 1 && s.chapter <= 7 &&
+        s.day is number && s.day >= 1 &&
+        s.cash is number && s.cash >= 0 &&
+        s.totalCashEarned is number && s.totalCashEarned >= 0 &&
+        s.totalSandwichesServed is number && s.totalSandwichesServed >= 0 &&
+        s.housingTier is number && s.housingTier >= 0 && s.housingTier <= 3 &&
+        s.businessTier is number && s.businessTier >= 0 && s.businessTier <= 3 &&
+        s.scene is string && s.scene.size() >= 1 && s.scene.size() <= 32 &&
+        s.timeOfDayHours is number &&
+        s.chapter1 is map &&
+        s.unlockedIngredients is list && s.unlockedIngredients.size() >= 1 && s.unlockedIngredients.size() <= 16 && s.unlockedIngredients[0] is string &&
+        s.equipment is map &&
+        s.updatedAt is number && s.updatedAt >= 0 &&
+        (!('phoneMessages' in s) || (s.phoneMessages is list && s.phoneMessages.size() <= 30 && (s.phoneMessages.size() == 0 || s.phoneMessages[0] is map))) &&
+        (!('walletTransactions' in s) || (s.walletTransactions is list && s.walletTransactions.size() <= 40 && (s.walletTransactions.size() == 0 || s.walletTransactions[0] is map))) &&
+        (!('milestoneCallsDone' in s) || (s.milestoneCallsDone is list && s.milestoneCallsDone.size() <= 30 && (s.milestoneCallsDone.size() == 0 || s.milestoneCallsDone[0] is string))) &&
+        (!('dailyContracts' in s) || (s.dailyContracts is list && s.dailyContracts.size() <= 10 && (s.dailyContracts.size() == 0 || s.dailyContracts[0] is map))) &&
+        (!('reviews' in s) || (s.reviews is list && s.reviews.size() <= 20 && (s.reviews.size() == 0 || s.reviews[0] is map)))
+      );
+    }
+
+    function isValidCommunityToggles(t) {
+      return t is map &&
+        t.keys().hasAll([
+          'farida',
+          'adam',
+          'yassin',
+          'soska',
+          'yahia',
+          'adam3omar',
+          'jana',
+          'adam878443'
+        ]) &&
+        t.keys().hasOnly([
+          'farida',
+          'adam',
+          'yassin',
+          'soska',
+          'yahia',
+          'adam3omar',
+          'jana',
+          'adam878443'
+        ]) &&
+        t.farida is bool &&
+        t.adam is bool &&
+        t.yassin is bool &&
+        t.soska is bool &&
+        t.yahia is bool &&
+        t.adam3omar is bool &&
+        t.jana is bool &&
+        t.adam878443 is bool;
+    }
+
+    function isValidCloudSave(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'version',
+          'clientUpdatedAt',
+          'classic',
+          'story',
+          'communityToggles',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'version',
+          'clientUpdatedAt',
+          'classic',
+          'story',
+          'communityToggles',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.ownerId is string &&
+        isValidId(data.ownerId) &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        data.version == 1 &&
+        data.clientUpdatedAt is number &&
+        data.clientUpdatedAt >= 0 &&
+        isValidClassicMap(data.classic) &&
+        isValidStoryMap(data.story) &&
+        isValidCommunityToggles(data.communityToggles) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.keys().hasAll(['title', 'body', 'version', 'url', 'publishedAt', 'active']) &&
+        data.keys().hasOnly(['title', 'body', 'version', 'url', 'publishedAt', 'active']) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 2000 &&
+        data.version is string && data.version.size() <= 32 &&
+        data.url is string && data.url.size() <= 512 &&
+        (data.url.size() == 0 || data.url.matches('^https://.*')) &&
+        data.publishedAt is timestamp &&
+        data.active is bool;
+    }
+
+    // ---------------------------------------------------------
+    // Collection Rules
+    // ---------------------------------------------------------
+
+    // Read-only connection check sentinel doc used by startup testConnection()
+    match /test/{docId} {
+      allow get: if isValidId(docId) && docId == 'connection';
+      allow list, write: if false;
+    }
+
+    // Admin membership lookup (server-managed only)
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && request.auth.uid == adminId;
+      allow list, write: if false;
+    }
+
+    // Private User Profile + Cloud Save Summary
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'photoURL',
+          'lastUpdatedAtMs',
+          'classicMoney',
+          'classicDay',
+          'storyChapter',
+          'storyCash',
+          'updatedAt'
+        ]);
+      allow delete: if false;
+
+      // Master-Gated Cloud Save Subcollection: users/{userId}/gameData/save
+      match /gameData/{saveId} {
+        allow get: if isValidId(userId) && isValidId(saveId) && saveId == 'save' && isOwner(userId);
+        allow list: if false;
+        allow create: if isValidId(userId) &&
+          isValidId(saveId) &&
+          saveId == 'save' &&
+          isOwner(userId) &&
+          isValidCloudSave(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid;
+        allow update: if isValidId(userId) &&
+          isValidId(saveId) &&
+          saveId == 'save' &&
+          isOwner(userId) &&
+          isValidCloudSave(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'clientUpdatedAt',
+            'classic',
+            'story',
+            'communityToggles',
+            'updatedAt'
+          ]);
+        allow delete: if false;
+      }
+    }
+
+    // Active Public Announcements (No PII; active-only read filter)
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId) && existing().active == true;
+      allow list: if existing().active == true;
+      allow create: if isValidId(announcementId) && isAdmin() && isValidAnnouncement(incoming());
+      allow update: if isValidId(announcementId) &&
+        isAdmin() &&
+        isValidAnnouncement(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title',
+          'body',
+          'version',
+          'url',
+          'publishedAt',
+          'active'
+        ]);
+      allow delete: if isValidId(announcementId) && isAdmin();
+    }
+  }
+}
