@@ -826,6 +826,7 @@ export class KebdaSceneController {
     this.rainBlend = initialWeather === 'rainy' ? 1 : 0;
     this.updateNightAndOutageLighting(0.016);
     this.weatherEffects.update(0.016, this.dustBlend, this.rainBlend, this.graphicsQuality);
+    this.sound.stopIngredientSfx();
     this.sound.setSizzleLoop(false);
     this.sound.setFlyBuzz(this.state.flies.length > 0);
     this.sound.setAmbienceActive(true);
@@ -856,6 +857,7 @@ export class KebdaSceneController {
     this.state.timeRemaining = 0;
     this.state.phase = 'day_end';
     this.state.summary = createDaySummary(this.state, false);
+    this.sound.stopIngredientSfx();
     this.sound.setSizzleLoop(false);
     this.sound.setFlyBuzz(false);
     this.sound.setAmbienceActive(false);
@@ -867,6 +869,7 @@ export class KebdaSceneController {
     if (events.length === 0) return;
     this.resetGestureFlags();
     this.setDangerFlash(0, true);
+    this.sound.stopIngredientSfx();
     this.sound.setSizzleLoop(false);
     this.sound.setFlyBuzz(false);
     this.sound.setAmbienceActive(false);
@@ -881,6 +884,7 @@ export class KebdaSceneController {
     this.resetGestureFlags();
     if (paused) {
       this.setDangerFlash(0, true);
+      this.sound.stopIngredientSfx();
     }
     this.sound.setSizzleLoop(!paused && hasAnySizzlingSlot(this.state));
     this.sound.setFlyBuzz(!paused && this.state.flies.length > 0);
@@ -916,6 +920,7 @@ export class KebdaSceneController {
     this.rainBlend = 0;
     this.updateNightAndOutageLighting(0.016);
     this.weatherEffects.update(0.016, 0, 0, this.graphicsQuality);
+    this.sound.stopIngredientSfx();
     this.sound.setSizzleLoop(false);
     this.sound.setFlyBuzz(false);
     this.sound.setAmbienceActive(false);
@@ -1765,6 +1770,7 @@ export class KebdaSceneController {
           break;
         }
         case 'deliver_part': {
+          this.sound.stopIngredientSfx();
           this.sound.playChaChing(1);
           this.particles.emitCelebrate(0, 1.56, -1.48);
           this.handAction = {
@@ -1803,6 +1809,7 @@ export class KebdaSceneController {
           break;
         }
         case 'discard_burnt': {
+          this.sound.stopIngredientSfx();
           this.sound.playDiscardThud();
           this.trashLidAngle = 1.3;
           this.handAction = { kind: 'discard', timer: 0, duration: 0.28 };
@@ -1848,12 +1855,14 @@ export class KebdaSceneController {
           break;
         }
         case 'discard': {
+          this.sound.stopIngredientSfx();
           this.sound.playDiscardThud();
           this.trashLidAngle = 1.25;
           this.handAction = { kind: 'discard', timer: 0, duration: 0.28 };
           break;
         }
         case 'serve_perfect': {
+          this.sound.stopIngredientSfx();
           this.sound.playChaChing(ev.combo ?? 1);
           this.handAction = { kind: 'serve', timer: 0, duration: 0.34 };
           if (ev.hypeMultiplied) {
@@ -1867,12 +1876,14 @@ export class KebdaSceneController {
           break;
         }
         case 'serve_wrong': {
+          this.sound.stopIngredientSfx();
           this.sound.playWrongBuzz();
           this.shakeStrength = 0.018;
           this.handAction = { kind: 'serve', timer: 0, duration: 0.34 };
           break;
         }
         case 'customer_timeout': {
+          this.sound.stopIngredientSfx();
           this.sound.playWrongBuzz();
           this.shakeStrength = 0.014;
           break;
@@ -2041,6 +2052,7 @@ export class KebdaSceneController {
           break;
         }
         case 'delivery_complete': {
+          this.sound.stopIngredientSfx();
           this.sound.playChaChing(3);
           this.particles.emitGoldHype(2.1, 1.45, -2.4);
           break;
@@ -2134,6 +2146,7 @@ export class KebdaSceneController {
         }
         case 'day_end': {
           this.setDangerFlash(0, true);
+          this.sound.stopIngredientSfx();
           this.sound.setSizzleLoop(false);
           this.sound.setFlyBuzz(false);
           this.sound.setRadioStation('off', false);

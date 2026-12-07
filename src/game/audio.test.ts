@@ -763,6 +763,91 @@ test('Market Menu Groove plays softly on loop using local bundled path first, sc
   }
 });
 
+test('Pickle bag and ingredient SFX have loop=false and stop immediately on serve/discard cleanup without cutting cha-ching', async () => {
+  const origWindow = (globalThis as unknown as { window?: unknown }).window;
+  const origFetch = globalThis.fetch;
+
+  let lastCtx: FakeAudioContext | null = null;
+  (globalThis as unknown as { window: unknown }).window = {
+    AudioContext: class extends FakeAudioContext {
+      constructor() {
+        super();
+        // eslint-disable-next-line @typescript-eslint/no-this-alias
+        lastCtx = this;
+      }
+    },
+    setTimeout: globalThis.setTimeout.bind(globalThis),
+    clearTimeout: globalThis.clearTimeout.bind(globalThis),
+    setInterval: globalThis.setInterval.bind(globalThis),
+    clearInterval: globalThis.clearInterval.bind(globalThis),
+  };
+  globalThis.fetch = (async () => {
+    const bytes = new Uint8Array([1, 2, 3, 4]);
+    return { ok: true, status: 200, arrayBuffer: async () => bytes.buffer } as Response;
+  }) as typeof fetch;
+
+  try {
+    const engine = new SoundEngine(true);
+    engine.unlock();
+    await new Promise((r) => setTimeout(r, 30));
+
+    const ctx = lastCtx as FakeAudioContext | null;
+    assert.ok(ctx);
+
+    // Trigger pickle bag rustle + pickle scoop + tahina + spices + pour
+    engine.playBagRustle();
+    const bagSrc = ctx.createdSources[ctx.createdSources.length - 1];
+    assert.equal(bagSrc.loop, false, 'pickle bag one-shot must never loop');
+    assert.equal(bagSrc.stopped, false);
+
+    // Opening another pickle rustle stops prior pickle SFX cleanly
+    engine.playPickleScoop();
+    assert.equal(bagSrc.stopped, true, 'new pickle sound must stop prior pickle SFX');
+    const scoopSplashSrc = ctx.createdSources[ctx.createdSources.length - 1];
+    const scoopPlopOsc = ctx.createdOscillators[ctx.createdOscillators.length - 1];
+    assert.equal(scoopSplashSrc.loop, false);
+
+    engine.playTahinaSquish(false);
+    const tahinaSrc = ctx.createdSources[ctx.createdSources.length - 1];
+    assert.equal(tahinaSrc.loop, false);
+
+    engine.playSpiceShake();
+    const spiceSrc = ctx.createdSources[ctx.createdSources.length - 1];
+    assert.equal(spiceSrc.loop, false);
+
+    engine.playLiquidPourTick(0.5);
+    const pourSrc = ctx.createdSources.find((s) => s.loop && s.started);
+    assert.ok(pourSrc);
+
+    // Delivering/serving calls stopIngredientSfx(), then plays ChaChing
+    engine.stopIngredientSfx();
+    assert.equal(scoopSplashSrc.stopped, true);
+    assert.equal(scoopSplashSrc.disconnected, true);
+    assert.equal(scoopPlopOsc.stopped, true);
+    assert.equal(tahinaSrc.stopped, true);
+    assert.equal(tahinaSrc.disconnected, true);
+    assert.equal(spiceSrc.stopped, true);
+    assert.equal(pourSrc.stopped, true);
+    assert.equal(pourSrc.disconnected, true);
+
+    // ChaChing played right after serve cleanup remains untouched
+    engine.playChaChing(1);
+    const chaChingSrc = ctx.createdSources[ctx.createdSources.length - 1];
+    assert.equal(chaChingSrc.loop, false);
+    assert.equal(chaChingSrc.stopped, false);
+
+    engine.dispose();
+  } finally {
+    if (origWindow === undefined) {
+      delete (globalThis as unknown as { window?: unknown }).window;
+    } else {
+      (globalThis as unknown as { window: unknown }).window = origWindow;
+    }
+    globalThis.fetch = origFetch;
+  }
+});
+
+
 
 
 

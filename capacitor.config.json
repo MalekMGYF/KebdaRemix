@@ -2,6 +2,9 @@
   "appId": "com.kebdamaster.game",
   "appName": "ملك الكبدة",
   "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
   "android": {
     "backgroundColor": "#1a110b",
     "allowMixedContent": true

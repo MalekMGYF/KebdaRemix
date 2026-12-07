@@ -46,7 +46,7 @@ export const WelcomeAuthOverlay: React.FC<WelcomeAuthOverlayProps> = ({
         {errorMessage && (
           <div
             role="alert"
-            className="rounded-2xl border border-[#f87171]/70 bg-[#450a0a]/90 px-3 py-2 text-[11.5px] font-bold text-[#fecaca]"
+            className="rounded-2xl border border-[#f87171]/70 bg-[#450a0a]/90 px-3 py-2 text-[11.5px] font-bold text-[#fecaca] whitespace-pre-line break-words select-text text-right leading-relaxed"
           >
             {errorMessage}
           </div>

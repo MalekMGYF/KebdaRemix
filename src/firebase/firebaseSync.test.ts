@@ -21,6 +21,11 @@ import {
   sanitizeStorySaveForCloud,
 } from './cloudSave';
 import {
+  executeGoogleSignInFlow,
+  formatFirebaseAuthError,
+  parseNativeGoogleAuthError,
+} from './googleAuthBridge';
+import {
   fetchGitHubUpdates,
   formatArabicRelativeTime,
   hasUnreadUpdate,
@@ -271,3 +276,78 @@ test('Story Mode Day 50 progression gate locks <50, preserves existing Story sav
   assert.equal(didJustUnlockStoryMode(50, 51), false);
   assert.equal(STORY_UNLOCK_CELEBRATION_TEXT, 'مبروك! وصلت اليوم 50 وفتحت ستوري مود 🎉');
 });
+
+test('NativeGoogleAuth APK sign-in bridge exchanges idToken via credential and parses Play Services / Firebase errors', async () => {
+  let exchangedToken: string | null = null;
+  let popupCalled = false;
+  let successCalled = false;
+
+  const nativeOk = await executeGoogleSignInFlow({
+    isOnline: true,
+    isNative: true,
+    webClientId: 'web-client-123.apps.googleusercontent.com',
+    nativePlugin: {
+      signIn: async ({ webClientId }) => {
+        assert.equal(webClientId, 'web-client-123.apps.googleusercontent.com');
+        return { idToken: 'google-id-token-abc' };
+      },
+    },
+    signInWithNativeIdToken: async (idToken) => {
+      exchangedToken = idToken;
+      return { uid: 'u_native' };
+    },
+    signInWithPopup: async () => {
+      popupCalled = true;
+      return { uid: 'u_popup' };
+    },
+    signInWithRedirect: async () => {},
+    onSuccess: () => {
+      successCalled = true;
+    },
+  });
+
+  assert.equal(exchangedToken, 'google-id-token-abc');
+  assert.equal(popupCalled, false, 'APK runtime must use NativeGoogleAuth instead of WebView popup');
+  assert.equal(successCalled, true);
+  assert.deepEqual(nativeOk.user, { uid: 'u_native' });
+
+  // STATUS:10 DEVELOPER_ERROR extracts SHA-1 and package name clearly
+  const shaRes = await executeGoogleSignInFlow({
+    isOnline: true,
+    isNative: true,
+    webClientId: 'web-client-123',
+    nativePlugin: {
+      signIn: async () => {
+        const err = new Error('STATUS:10|SHA1:AA:BB:CC:11:22|PKG:com.kebdamaster.game') as Error & {
+          code: string;
+        };
+        err.code = '10';
+        throw err;
+      },
+    },
+    signInWithNativeIdToken: async () => ({ uid: 'never' }),
+    signInWithPopup: async () => ({ uid: 'never' }),
+    signInWithRedirect: async () => {},
+  });
+  assert.equal(shaRes.user, null);
+  assert.ok(shaRes.errorMessage?.includes('AA:BB:CC:11:22'));
+  assert.ok(shaRes.errorMessage?.includes('com.kebdamaster.game'));
+
+  // Cancel & Network codes produce clean Arabic messages
+  assert.equal(
+    parseNativeGoogleAuthError(Object.assign(new Error('STATUS:12501'), { code: '12501' })).message,
+    'تم إلغاء تسجيل الدخول.',
+  );
+  assert.equal(
+    parseNativeGoogleAuthError(Object.assign(new Error('STATUS:7'), { code: '7' })).message,
+    'تعذر الاتصال بالإنترنت، يمكنك المتابعة كضيف أوفلاين.',
+  );
+
+  // Firebase web domain error surfaces code cleanly
+  assert.ok(
+    formatFirebaseAuthError(Object.assign(new Error('blocked'), { code: 'auth/unauthorized-domain' })).includes(
+      'auth/unauthorized-domain',
+    ),
+  );
+});
+

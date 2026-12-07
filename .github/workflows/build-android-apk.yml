@@ -30,6 +30,34 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      - name: Cache Android debug keystore for consistent Google Sign-In SHA-1
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: kebda-android-debug-keystore-v1
+
+      - name: Ensure Android debug keystore & print SHA-1
+        run: |
+          mkdir -p ~/.android
+          if [ ! -f ~/.android/debug.keystore ]; then
+            keytool -genkeypair -v \
+              -keystore ~/.android/debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          echo "=== Android APK Signing Fingerprints (com.kebdamaster.game) ==="
+          keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android | grep -E "SHA1:|SHA256:"
+          {
+            echo "### Android Signing Certificate (for Firebase Console)"
+            echo "- Package Name: \`com.kebdamaster.game\`"
+            keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android | grep -E "SHA1:|SHA256:" | sed 's/^[[:space:]]*/- /'
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Accept Android SDK licenses
         run: |
           SDK_DIR="${ANDROID_HOME:-/usr/local/lib/android/sdk}"

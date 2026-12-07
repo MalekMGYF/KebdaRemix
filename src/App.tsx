@@ -460,7 +460,12 @@ export default function App() {
   useEffect(() => {
     let cancelled = false;
     void testConnection();
-    void consumePendingGoogleRedirect();
+    void consumePendingGoogleRedirect().then((res) => {
+      if (!cancelled && res.errorMessage) {
+        setAuthError(res.errorMessage);
+        pushFeedback(res.errorMessage, 'red');
+      }
+    });
 
     const unsubAuth = onAuthStateChanged(auth, async (user) => {
       if (cancelled) return;

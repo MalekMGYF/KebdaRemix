@@ -185,6 +185,12 @@ export class SoundEngine {
   private pourLoopGain: GainNode | null = null;
   private pourStopTimerId: number | null = null;
 
+  private activeIngredientSfx = new Set<{
+    category: 'pickle' | 'ingredient';
+    sources: Array<Pick<AudioScheduledSourceNode, 'stop' | 'disconnect' | 'onended'>>;
+    disconnectables: Array<{ disconnect?: () => void }>;
+  }>();
+
   private radioStation: RadioStation = 'off';
   private radioTimerId: number | null = null;
   private radioStep = 0;
@@ -683,6 +689,104 @@ export class SoundEngine {
     }
   }
 
+  private registerIngredientSfx(
+    category: 'pickle' | 'ingredient',
+    sources: Array<Pick<AudioScheduledSourceNode, 'stop' | 'disconnect' | 'onended'>>,
+    disconnectables: Array<{ disconnect?: () => void }>,
+    primaryEndSource?: Pick<AudioScheduledSourceNode, 'stop' | 'disconnect' | 'onended'>,
+  ): void {
+    const entry = { category, sources, disconnectables };
+    this.activeIngredientSfx.add(entry);
+    const cleanup = () => {
+      if (!this.activeIngredientSfx.has(entry)) return;
+      this.activeIngredientSfx.delete(entry);
+      for (const s of sources) {
+        try {
+          (s as { disconnect?: () => void }).disconnect?.();
+        } catch {
+          // ignore
+        }
+      }
+      for (const n of disconnectables) {
+        try {
+          n.disconnect?.();
+        } catch {
+          // ignore
+        }
+      }
+    };
+    const endTarget = primaryEndSource ?? sources[sources.length - 1];
+    if (endTarget) {
+      endTarget.onended = cleanup;
+    }
+  }
+
+  public stopPickleSfx(): void {
+    this.stopIngredientSfx('pickle');
+  }
+
+  public stopIngredientSfx(category?: 'pickle' | 'ingredient'): void {
+    for (const entry of Array.from(this.activeIngredientSfx)) {
+      if (category && entry.category !== category) continue;
+      this.activeIngredientSfx.delete(entry);
+      for (const src of entry.sources) {
+        try {
+          src.onended = null;
+          src.stop();
+        } catch {
+          // already stopped
+        }
+        try {
+          (src as { disconnect?: () => void }).disconnect?.();
+        } catch {
+          // ignore
+        }
+      }
+      for (const node of entry.disconnectables) {
+        try {
+          node.disconnect?.();
+        } catch {
+          // ignore
+        }
+      }
+    }
+
+    if (!category || category === 'ingredient') {
+      if (this.pourStopTimerId !== null) {
+        window.clearTimeout(this.pourStopTimerId);
+        this.pourStopTimerId = null;
+      }
+      if (this.pourLoopGain && this.ctx) {
+        try {
+          this.pourLoopGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.015);
+        } catch {
+          // ignore
+        }
+      }
+      if (this.pourLoopSource) {
+        try {
+          this.pourLoopSource.stop();
+        } catch {
+          // ignore
+        }
+        try {
+          this.pourLoopSource.disconnect();
+        } catch {
+          // ignore
+        }
+        this.pourLoopSource = null;
+      }
+      if (this.pourLoopGain) {
+        try {
+          this.pourLoopGain.disconnect();
+        } catch {
+          // ignore
+        }
+        this.pourLoopGain = null;
+      }
+    }
+  }
+
   private playSampleOneShot(
     key: AudioSampleKey,
     options: {
@@ -691,6 +795,7 @@ export class SoundEngine {
       playbackRate?: number;
       maxDuration?: number;
       lowpassHz?: number;
+      category?: 'pickle' | 'ingredient';
     } = {},
   ): boolean {
     const buffer = this.decodedSamples.get(key);
@@ -702,6 +807,7 @@ export class SoundEngine {
     const now = ctx.currentTime;
     const src = ctx.createBufferSource();
     src.buffer = buffer;
+    src.loop = false;
     if (typeof options.playbackRate === 'number') {
       src.playbackRate.setValueAtTime(options.playbackRate, now);
     }
@@ -710,8 +816,9 @@ export class SoundEngine {
     const peakGain = options.gain ?? 0.65;
     gainNode.gain.setValueAtTime(peakGain, now);
 
+    let lp: BiquadFilterNode | null = null;
     if (options.lowpassHz) {
-      const lp = ctx.createBiquadFilter();
+      lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
       lp.frequency.setValueAtTime(options.lowpassHz, now);
       src.connect(lp);
@@ -720,6 +827,22 @@ export class SoundEngine {
       src.connect(gainNode);
     }
     gainNode.connect(out);
+
+    const disconnectables: Array<{ disconnect?: () => void }> = [gainNode];
+    if (lp) disconnectables.push(lp);
+
+    if (options.category) {
+      this.registerIngredientSfx(options.category, [src], disconnectables, src);
+    } else {
+      src.onended = () => {
+        try {
+          src.disconnect();
+          gainNode.disconnect();
+        } catch {
+          // ignore
+        }
+      };
+    }
 
     const rate = options.playbackRate ?? 1;
     const naturalDur = buffer.duration / Math.max(0.25, rate);
@@ -1139,6 +1262,7 @@ export class SoundEngine {
     this.syncMenuGroovePlayback();
     if (muted) {
       this.stopLiquidPourLoop();
+      this.stopIngredientSfx();
       this.stopVoiceBlip();
     } else if (this.ctx) {
       if (this.ambienceActive && this.ambienceVolume > 0.01) {
@@ -1656,6 +1780,7 @@ export class SoundEngine {
 
     const rustle = ctx.createBufferSource();
     rustle.buffer = this.brownNoiseBuffer;
+    rustle.loop = false;
     const rFilter = ctx.createBiquadFilter();
     rFilter.type = 'bandpass';
     rFilter.frequency.value = 780;
@@ -1667,6 +1792,12 @@ export class SoundEngine {
     rustle.connect(rFilter);
     rFilter.connect(rGain);
     rGain.connect(out);
+    this.registerIngredientSfx(
+      'ingredient',
+      [thump, rustle],
+      [thumpFilter, thumpGain, rFilter, rGain],
+      rustle,
+    );
     rustle.start(now, Math.random() * 1.5, 0.1);
   }
 
@@ -1771,6 +1902,8 @@ export class SoundEngine {
       this.playSampleOneShot('playSodaPopFizz', {
         gain: 0.68,
         playbackRate: 0.97 + Math.random() * 0.07,
+        maxDuration: 0.65,
+        category: 'ingredient',
       })
     ) {
       return;
@@ -1795,6 +1928,7 @@ export class SoundEngine {
     // Crisp "psssht" carbonation fizz
     const fizz = ctx.createBufferSource();
     fizz.buffer = this.pinkNoiseBuffer;
+    fizz.loop = false;
     const hp = ctx.createBiquadFilter();
     hp.type = 'highpass';
     hp.frequency.value = 4600;
@@ -1805,6 +1939,7 @@ export class SoundEngine {
     fizz.connect(hp);
     hp.connect(fg);
     fg.connect(out);
+    this.registerIngredientSfx('ingredient', [pop, fizz], [pg, hp, fg], fizz);
     fizz.start(now + 0.03, Math.random(), 0.35);
   }
 
@@ -1919,6 +2054,8 @@ export class SoundEngine {
       this.playSampleOneShot('playKnifeSlice', {
         gain: 0.72,
         playbackRate: 0.96 + Math.random() * 0.1,
+        maxDuration: 0.45,
+        category: 'ingredient',
       })
     ) {
       return;
@@ -1930,6 +2067,7 @@ export class SoundEngine {
     // Crisp crispy-bread crunch + metallic knife slice
     const n = ctx.createBufferSource();
     n.buffer = this.pinkNoiseBuffer;
+    n.loop = false;
     const hp = ctx.createBiquadFilter();
     hp.type = 'bandpass';
     hp.frequency.setValueAtTime(3400, now);
@@ -1941,6 +2079,7 @@ export class SoundEngine {
     n.connect(hp);
     hp.connect(g);
     g.connect(out);
+    this.registerIngredientSfx('ingredient', [n], [hp, g], n);
     n.start(now, Math.random(), 0.2);
   }
 
@@ -2042,6 +2181,7 @@ export class SoundEngine {
     const now = ctx.currentTime;
     const n = ctx.createBufferSource();
     n.buffer = this.pinkNoiseBuffer;
+    n.loop = false;
     const bp = ctx.createBiquadFilter();
     bp.type = 'bandpass';
     bp.frequency.setValueAtTime(2200, now);
@@ -2053,6 +2193,7 @@ export class SoundEngine {
     n.connect(bp);
     bp.connect(g);
     g.connect(out);
+    this.registerIngredientSfx('ingredient', [n], [bp, g], n);
     n.start(now, Math.random(), 0.28);
   }
 
@@ -2065,6 +2206,7 @@ export class SoundEngine {
     const now = ctx.currentTime;
     const noise = ctx.createBufferSource();
     noise.buffer = this.pinkNoiseBuffer;
+    noise.loop = false;
     const filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';
     filter.frequency.setValueAtTime(2400, now);
@@ -2076,15 +2218,19 @@ export class SoundEngine {
     noise.connect(filter);
     filter.connect(gain);
     gain.connect(out);
+    this.registerIngredientSfx('ingredient', [noise], [filter, gain], noise);
     noise.start(now, Math.random(), 0.11);
   }
 
   public playBagRustle(): void {
+    this.stopPickleSfx();
     if (this.muted || this.sfxVolume <= 0.01) return;
     if (
       this.playSampleOneShot('playBagRustle', {
         gain: 0.62,
         playbackRate: 0.94 + Math.random() * 0.14,
+        maxDuration: 0.65,
+        category: 'pickle',
       })
     ) {
       return;
@@ -2094,9 +2240,12 @@ export class SoundEngine {
     if (!ctx || !out || !this.pinkNoiseBuffer) return;
 
     const now = ctx.currentTime;
+    const sources: AudioBufferSourceNode[] = [];
+    const disconnectables: AudioNode[] = [];
     [0, 0.045].forEach((offset) => {
       const noise = ctx.createBufferSource();
       noise.buffer = this.pinkNoiseBuffer!;
+      noise.loop = false;
       const filter = ctx.createBiquadFilter();
       filter.type = 'bandpass';
       filter.frequency.value = 4600 + offset * 8000;
@@ -2108,11 +2257,15 @@ export class SoundEngine {
       noise.connect(filter);
       filter.connect(gain);
       gain.connect(out);
+      sources.push(noise);
+      disconnectables.push(filter, gain);
       noise.start(now + offset, Math.random(), 0.1);
     });
+    this.registerIngredientSfx('pickle', sources, disconnectables, sources[sources.length - 1]);
   }
 
   public playPickleScoop(): void {
+    this.stopPickleSfx();
     if (this.muted || this.sfxVolume <= 0.01) return;
     const out = this.getSfxOut();
     const ctx = this.ctx;
@@ -2133,6 +2286,7 @@ export class SoundEngine {
 
     const splash = ctx.createBufferSource();
     splash.buffer = this.pinkNoiseBuffer;
+    splash.loop = false;
     const filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';
     filter.frequency.setValueAtTime(950, now);
@@ -2144,6 +2298,7 @@ export class SoundEngine {
     splash.connect(filter);
     filter.connect(sGain);
     sGain.connect(out);
+    this.registerIngredientSfx('pickle', [plop, splash], [pGain, filter, sGain], splash);
     splash.start(now, Math.random(), 0.11);
   }
 
@@ -2160,7 +2315,8 @@ export class SoundEngine {
       this.playSampleOneShot('playTahinaSquish', {
         gain: continuousTick ? 0.52 : 0.65,
         playbackRate: 0.94 + Math.random() * 0.12,
-        maxDuration: continuousTick ? 0.36 : undefined,
+        maxDuration: continuousTick ? 0.36 : 0.55,
+        category: 'ingredient',
       })
     ) {
       return;
@@ -2175,6 +2331,7 @@ export class SoundEngine {
 
     const noise = ctx.createBufferSource();
     noise.buffer = this.pinkNoiseBuffer;
+    noise.loop = false;
 
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
@@ -2190,6 +2347,7 @@ export class SoundEngine {
     noise.connect(filter);
     filter.connect(nGain);
     nGain.connect(out);
+    this.registerIngredientSfx('ingredient', [noise], [filter, nGain], noise);
     noise.start(now, Math.random() * 1.5, dur + 0.04);
   }
 
@@ -2199,6 +2357,8 @@ export class SoundEngine {
       this.playSampleOneShot('playRawSizzleBurst', {
         gain: 0.65,
         playbackRate: 0.95 + Math.random() * 0.1,
+        maxDuration: 0.55,
+        category: 'ingredient',
       })
     ) {
       return;
@@ -2210,6 +2370,7 @@ export class SoundEngine {
     const now = ctx.currentTime;
     const noise = ctx.createBufferSource();
     noise.buffer = this.pinkNoiseBuffer;
+    noise.loop = false;
     const filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';
     filter.frequency.setValueAtTime(4300, now);
@@ -2222,12 +2383,15 @@ export class SoundEngine {
     noise.connect(filter);
     filter.connect(gain);
     gain.connect(out);
+    const sources: AudioBufferSourceNode[] = [noise];
+    const disconnectables: AudioNode[] = [filter, gain];
     noise.start(now, Math.random(), 0.5);
 
     for (let i = 0; i < 4; i += 1) {
       const t = now + 0.04 + Math.random() * 0.34;
       const pop = ctx.createBufferSource();
       pop.buffer = this.pinkNoiseBuffer;
+      pop.loop = false;
       const pf = ctx.createBiquadFilter();
       pf.type = 'highpass';
       pf.frequency.value = 5200;
@@ -2237,8 +2401,11 @@ export class SoundEngine {
       pop.connect(pf);
       pf.connect(pg);
       pg.connect(out);
+      sources.push(pop);
+      disconnectables.push(pf, pg);
       pop.start(t, Math.random() * 2, 0.025);
     }
+    this.registerIngredientSfx('ingredient', sources, disconnectables, noise);
   }
 
   public playSpiceShake(): void {
@@ -2248,10 +2415,13 @@ export class SoundEngine {
     if (!ctx || !out || !this.pinkNoiseBuffer) return;
 
     const now = ctx.currentTime;
+    const sources: AudioBufferSourceNode[] = [];
+    const disconnectables: AudioNode[] = [];
     for (let i = 0; i < 3; i += 1) {
       const t = now + i * 0.075;
       const noise = ctx.createBufferSource();
       noise.buffer = this.pinkNoiseBuffer;
+      noise.loop = false;
       const filter = ctx.createBiquadFilter();
       filter.type = 'bandpass';
       filter.frequency.value = 5400;
@@ -2262,8 +2432,11 @@ export class SoundEngine {
       noise.connect(filter);
       filter.connect(gain);
       gain.connect(out);
+      sources.push(noise);
+      disconnectables.push(filter, gain);
       noise.start(t, Math.random() * 2, 0.06);
     }
+    this.registerIngredientSfx('ingredient', sources, disconnectables, sources[sources.length - 1]);
   }
 
   public playPyrosolSpray(): void {
@@ -2760,6 +2933,7 @@ export class SoundEngine {
     this.pourLoopSource = null;
     this.pourLoopGain = null;
     this.flyOsc = null;
+    this.stopIngredientSfx();
     this.stopVoiceBlip();
     this.voiceBlipBuffers = [null, null];
     this.radioTrackAudios.forEach((audio) => {

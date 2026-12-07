@@ -3,6 +3,7 @@ import {
   getAuth,
   getRedirectResult,
   GoogleAuthProvider,
+  signInWithCredential,
   signInWithPopup,
   signInWithRedirect,
   signOut,
@@ -10,6 +11,11 @@ import {
 } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
+import {
+  executeGoogleSignInFlow,
+  formatFirebaseAuthError,
+  type NativeGoogleAuthPlugin,
+} from './googleAuthBridge';
 
 export enum OperationType {
   CREATE = 'create',
@@ -152,12 +158,35 @@ export function isCapacitorNativeRuntime(): boolean {
   }
 }
 
-export async function consumePendingGoogleRedirect(): Promise<User | null> {
+function getNativeGoogleAuthPlugin(): NativeGoogleAuthPlugin | null {
+  if (typeof window === 'undefined') return null;
+  const cap = (
+    window as unknown as {
+      Capacitor?: {
+        Plugins?: {
+          NativeGoogleAuth?: NativeGoogleAuthPlugin;
+        };
+      };
+    }
+  ).Capacitor;
+  return cap?.Plugins?.NativeGoogleAuth ?? null;
+}
+
+export async function consumePendingGoogleRedirect(): Promise<{
+  user: User | null;
+  errorMessage?: string;
+}> {
   try {
     const res = await getRedirectResult(auth);
-    return res?.user ?? null;
-  } catch {
-    return null;
+    if (res?.user) {
+      writeSavedAuthMode('google');
+    }
+    return { user: res?.user ?? null };
+  } catch (err) {
+    return {
+      user: null,
+      errorMessage: formatFirebaseAuthError(err),
+    };
   }
 }
 
@@ -166,64 +195,40 @@ export async function signInWithGoogleSmart(): Promise<{
   redirectStarted?: boolean;
   errorMessage?: string;
 }> {
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    return {
-      user: null,
-      errorMessage: 'أنت الآن في وضع الأوفلاين — اتصل بالإنترنت لتسجيل الدخول بحساب Google.',
-    };
-  }
-
+  const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
   const isNative = isCapacitorNativeRuntime();
-  try {
-    // Prefer popup on Web & inside AI Studio iframe; fallback to redirect only if popup blocked/unsupported
-    if (!isNative) {
-      const cred = await signInWithPopup(auth, googleProvider);
+
+  return executeGoogleSignInFlow({
+    isOnline,
+    isNative,
+    webClientId: firebaseConfig.oAuthClientId,
+    nativePlugin: isNative ? getNativeGoogleAuthPlugin() : null,
+    signInWithNativeIdToken: async (idToken: string) => {
+      const credential = GoogleAuthProvider.credential(idToken);
+      const userCred = await signInWithCredential(auth, credential);
+      return userCred.user;
+    },
+    signInWithPopup: async () => {
+      const userCred = await signInWithPopup(auth, googleProvider);
+      return userCred.user;
+    },
+    signInWithRedirect: async () => {
+      await signInWithRedirect(auth, googleProvider);
+    },
+    onSuccess: () => {
       writeSavedAuthMode('google');
-      return { user: cred.user };
-    }
-    // Capacitor WebView: try popup first, fallback cleanly to redirect
-    const cred = await signInWithPopup(auth, googleProvider);
-    writeSavedAuthMode('google');
-    return { user: cred.user };
-  } catch (err) {
-    const code =
-      err && typeof err === 'object' && 'code' in err
-        ? String((err as { code?: unknown }).code ?? '')
-        : '';
-
-    if (
-      code === 'auth/popup-blocked' ||
-      code === 'auth/operation-not-supported-in-this-environment' ||
-      (isNative && code === 'auth/web-storage-unsupported')
-    ) {
-      try {
-        await signInWithRedirect(auth, googleProvider);
-        return { user: null, redirectStarted: true };
-      } catch (redirErr) {
-        return {
-          user: null,
-          errorMessage:
-            redirErr instanceof Error ? redirErr.message : 'تعذر فتح تسجيل دخول Google حالياً.',
-        };
-      }
-    }
-
-    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-      return { user: null, errorMessage: 'تم إلغاء تسجيل الدخول.' };
-    }
-
-    if (code === 'auth/network-request-failed') {
-      return { user: null, errorMessage: 'تعذر الاتصال بالإنترنت، يمكنك المتابعة كضيف أوفلاين.' };
-    }
-
-    return {
-      user: null,
-      errorMessage: 'حدث خطأ أثناء تسجيل الدخول بحساب Google، جرب مرة أخرى.',
-    };
-  }
+    },
+  });
 }
 
 export async function signOutFirebaseUser(): Promise<void> {
+  try {
+    if (isCapacitorNativeRuntime()) {
+      await getNativeGoogleAuthPlugin()?.signOut?.();
+    }
+  } catch {
+    // ignore native signOut errors
+  }
   try {
     await signOut(auth);
   } catch {
